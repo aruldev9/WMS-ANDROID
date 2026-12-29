@@ -48,6 +48,7 @@ class NativeScannerActivity : ComponentActivity() {
     }
 
     private var continuousMode = false
+    private var resultDelivered = false
     private var lastCode = ""
     private var lastScanTime = 0L
     private var camera: Camera? = null
@@ -96,7 +97,10 @@ class NativeScannerActivity : ComponentActivity() {
                 ) {
                     IconButton(
                         onClick = {
-                            onScannerClosed?.invoke()
+                            if (!resultDelivered) {
+                                resultDelivered = true
+                                onScannerClosed?.invoke()
+                            }
                             finish()
                         },
                         modifier = Modifier.size(42.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape)
@@ -194,6 +198,7 @@ class NativeScannerActivity : ComponentActivity() {
                                     lastScanTime = now
                                     vibrateTap()
                                     runOnUiThread {
+                                        resultDelivered = true
                                         onBarcodeResult?.invoke(raw, continuousMode)
                                         if (!continuousMode) {
                                             finish()
@@ -232,6 +237,10 @@ class NativeScannerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (!resultDelivered) {
+            resultDelivered = true
+            onScannerClosed?.invoke()
+        }
         if (activeInstance === this) activeInstance = null
         super.onDestroy()
     }

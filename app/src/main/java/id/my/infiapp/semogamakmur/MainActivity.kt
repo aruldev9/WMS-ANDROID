@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
     private val showSettingsDialog = mutableStateOf(false)
 
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+    private val pendingResumeJs = mutableListOf<String>()
+    private var isActivityResumed = false
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WebView.setWebContentsDebuggingEnabled(true)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         NativeNotificationHelper.ensureChannel(this)
 
@@ -146,6 +149,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        isActivityResumed = true
+        flushPendingResumeJs()
+    }
+
+    override fun onPause() {
+        isActivityResumed = false
+        super.onPause()
+    }
+
+    private fun runOrQueueJs(script: String) {
+        runOnUiThread {
+            if (isActivityResumed && webView != null) {
+                webView?.postDelayed({ webView?.evaluateJavascript(script, null) }, 120)
+            } else {
+                pendingResumeJs.add(script)
+            }
+        }
+    }
+
+    private fun flushPendingResumeJs() {
+        if (pendingResumeJs.isEmpty()) return
+        val copy = pendingResumeJs.toList()
+        pendingResumeJs.clear()
+        webView?.postDelayed({
+            copy.forEach { js -> webView?.evaluateJavascript(js, null) }
+        }, 180)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val url = intent.getStringExtra("target_url")
@@ -178,6 +211,11 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(ctx: android.content.Context): WebView {
         val wv = WebView(ctx)
+        val prefs = ctx.getSharedPreferences("semoga_makmur_prefs", MODE_PRIVATE)
+        if (prefs.getInt("cache_cleared_ver", 0) < 7) {
+            wv.clearCache(true)
+            prefs.edit().putInt("cache_cleared_ver", 7).apply()
+        }
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(wv, true)
@@ -315,10 +353,14 @@ class MainActivity : ComponentActivity() {
             } else {
                 "window.__semogaScanResult && window.__semogaScanResult($safe);"
             }
-            webView?.evaluateJavascript(js, null)
+            if (isContinuous) {
+                runOnUiThread { webView?.evaluateJavascript(js, null) }
+            } else {
+                runOrQueueJs(js)
+            }
         }
         NativeScannerActivity.onScannerClosed = {
-            webView?.evaluateJavascript("window.__semogaScanCancel && window.__semogaScanCancel();", null)
+            runOrQueueJs("window.__semogaScanCancel && window.__semogaScanCancel();")
         }
 
         startActivity(Intent(this, NativeScannerActivity::class.java).apply {
@@ -339,7 +381,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 "window.__semogaPhotoResult && window.__semogaPhotoResult($safe);"
             }
-            webView?.evaluateJavascript(js, null)
+            runOrQueueJs(js)
         }
         NativePhotoCameraActivity.onPhotoCancelled = {
             val js = if (isDropship) {
@@ -347,7 +389,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 "window.__semogaPhotoCancel && window.__semogaPhotoCancel();"
             }
-            webView?.evaluateJavascript(js, null)
+            runOrQueueJs(js)
         }
         startActivity(Intent(this, NativePhotoCameraActivity::class.java))
     }

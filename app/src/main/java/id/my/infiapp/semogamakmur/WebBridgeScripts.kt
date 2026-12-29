@@ -10,11 +10,55 @@ object WebBridgeScripts {
                 st.id = 'semoga-android-modal-fix';
                 st.textContent = [
                     'html body #mposOverlay, html body .mpos-overlay { z-index: 94000 !important; }',
-                    'html body #mposPrinterModal, html body #mposCustomerModal, html body #mposHoldModal, html body #mposOfflineOrdersModal, html body #mposPaymentModal, html body .mpos-dialog-modal, html body .mpos-checkout-modal { z-index: 95000 !important; }',
-                    'html body #mposPrinterModal.active, html body #mposCustomerModal.active, html body #mposHoldModal.active, html body #mposOfflineOrdersModal.active, html body #mposPaymentModal.active, html body .mpos-dialog-modal.active, html body .mpos-checkout-modal.active { display: flex !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }',
+                    'html body #mposPrinterModal, html body #mposCustomerModal, html body #mposHoldModal, html body #mposOfflineOrdersModal, html body #mposPaymentModal, html body .mpos-dialog-modal, html body .mpos-checkout-modal { z-index: 99990 !important; }',
+                    'html body #mposPrinterModal.active, html body #mposCustomerModal.active, html body #mposHoldModal.active, html body #mposOfflineOrdersModal.active, html body #mposPaymentModal.active, html body .mpos-dialog-modal.active, html body .mpos-checkout-modal.active { display: flex !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; position: fixed !important; inset: 0 !important; }',
                     'html body .mobile-app-screen:not(.is-kb) .bm-hero-img { opacity: 1 !important; visibility: visible !important; -webkit-mask-image: none !important; mask-image: none !important; }'
                 ].join('\n');
                 (document.head || document.documentElement).appendChild(st);
+            }
+
+            // Lepas Service Worker lama di Android WebView agar gambar tidak pernah tersangkut cache rusak
+            if (!window.__semogaSwCleaned && navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+                window.__semogaSwCleaned = true;
+                navigator.serviceWorker.getRegistrations().then(function(regs) {
+                    if (regs && regs.length > 0) {
+                        regs.forEach(function(r) { try { r.unregister(); } catch (e) {} });
+                    }
+                }).catch(function() {});
+            }
+
+            // Paksa modal POS aktif selalu di atas #mposOverlay (termasuk bila mobile-popup.js mengubah class)
+            if (!window.__semogaPosModalWatcher) {
+                window.__semogaPosModalWatcher = true;
+                var modalIds = ['mposPrinterModal', 'mposCustomerModal', 'mposHoldModal', 'mposOfflineOrdersModal', 'mposPaymentModal'];
+                function elevateActivePosModals() {
+                    try {
+                        var ov = document.getElementById('mposOverlay');
+                        if (ov) ov.style.setProperty('z-index', '94000', 'important');
+                        for (var i = 0; i < modalIds.length; i++) {
+                            var m = document.getElementById(modalIds[i]);
+                            if (!m) continue;
+                            if (m.classList.contains('active')) {
+                                if (m.parentNode !== document.body && document.body) {
+                                    document.body.appendChild(m);
+                                }
+                                m.style.setProperty('z-index', '99990', 'important');
+                                m.style.setProperty('display', 'flex', 'important');
+                                m.style.setProperty('opacity', '1', 'important');
+                                m.style.setProperty('visibility', 'visible', 'important');
+                            } else {
+                                m.style.removeProperty('display');
+                            }
+                        }
+                    } catch (e) {}
+                }
+                try {
+                    new MutationObserver(elevateActivePosModals).observe(document.documentElement, {
+                        attributes: true,
+                        attributeFilter: ['class'],
+                        subtree: true
+                    });
+                } catch (e) {}
             }
 
             // Fix gambar protocol-relative (//app.infiapp.my.id/...) di WebView Android
