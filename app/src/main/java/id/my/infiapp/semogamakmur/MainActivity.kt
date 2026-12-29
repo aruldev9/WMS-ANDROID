@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -186,9 +187,15 @@ class MainActivity : ComponentActivity() {
             domStorageEnabled = true
             databaseEnabled = true
             allowFileAccess = true
+            allowContentAccess = true
+            loadsImagesAutomatically = true
+            blockNetworkImage = false
+            blockNetworkLoads = false
+            useWideViewPort = true
+            loadWithOverviewMode = true
             mediaPlaybackRequiresUserGesture = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            userAgentString = "$userAgentString SemogaMakmurAndroid/1.0"
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            userAgentString = userAgentString.replace("; wv)", ")").plus(" SemogaMakmurAndroid/1.0")
         }
 
         wv.addJavascriptInterface(JsBridge(), "SemogaNativeBridge")
@@ -217,6 +224,12 @@ class MainActivity : ComponentActivity() {
         }
 
         wv.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                runOnUiThread {
+                    request?.grant(request.resources)
+                }
+            }
+
             override fun onShowFileChooser(
                 webView: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
@@ -254,7 +267,7 @@ class MainActivity : ComponentActivity() {
 
                     "scanner" -> handleScanner(body)
 
-                    "photoCamera" -> handlePhotoCamera()
+                    "photoCamera" -> handlePhotoCamera(body)
 
                     "notification" -> {
                         val title = body.optString("title", "Semoga Makmur")
@@ -314,13 +327,27 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    private fun handlePhotoCamera() {
+    private fun handlePhotoCamera(body: JSONObject) {
+        val action = body.optString("action", "open")
+        if (action == "prewarm") return
+        val isDropship = body.optBoolean("dropship", false)
+
         NativePhotoCameraActivity.onPhotoCaptured = { dataUrl ->
             val safe = JSONObject.quote(dataUrl)
-            webView?.evaluateJavascript("window.__semogaPhotoResult && window.__semogaPhotoResult($safe);", null)
+            val js = if (isDropship) {
+                "window.__semogaDropshipPhotoResult && window.__semogaDropshipPhotoResult($safe);"
+            } else {
+                "window.__semogaPhotoResult && window.__semogaPhotoResult($safe);"
+            }
+            webView?.evaluateJavascript(js, null)
         }
         NativePhotoCameraActivity.onPhotoCancelled = {
-            webView?.evaluateJavascript("window.__semogaPhotoCancel && window.__semogaPhotoCancel();", null)
+            val js = if (isDropship) {
+                "window.__semogaDropshipPhotoCancel && window.__semogaDropshipPhotoCancel();"
+            } else {
+                "window.__semogaPhotoCancel && window.__semogaPhotoCancel();"
+            }
+            webView?.evaluateJavascript(js, null)
         }
         startActivity(Intent(this, NativePhotoCameraActivity::class.java))
     }
