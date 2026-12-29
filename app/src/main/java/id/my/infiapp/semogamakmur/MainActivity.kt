@@ -40,8 +40,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var geoHelper: NativeGeolocationHelper
     private lateinit var bluetoothPrinter: NativeBluetoothPrinter
 
-    private val headerState = mutableStateOf(NativeHeaderState())
-    private val bottomTabsState = mutableStateOf<List<NativeTabItem>>(emptyList())
     private val isDarkState = mutableStateOf(false)
     private val showSettingsDialog = mutableStateOf(false)
 
@@ -86,8 +84,6 @@ class MainActivity : ComponentActivity() {
         })
 
         setContent {
-            val header by headerState
-            val tabs by bottomTabsState
             val isDark by isDarkState
             val settingsOpen by showSettingsDialog
 
@@ -105,28 +101,7 @@ class MainActivity : ComponentActivity() {
                 colorScheme = if (isDark) darkColorScheme() else lightColorScheme()
             ) {
                 Scaffold(
-                    containerColor = if (isDark) Color(0xFF08152F) else Color(0xFFF8FAFC),
-                    topBar = {
-                        NativeHeaderBar(
-                            state = header.copy(isDark = isDark),
-                            onBackClick = {
-                                val wv = webView
-                                if (wv != null && wv.canGoBack()) wv.goBack()
-                            },
-                            onRefreshClick = { webView?.reload() },
-                            onSettingsClick = { showSettingsDialog.value = true }
-                        )
-                    },
-                    bottomBar = {
-                        NativeBottomBar(
-                            tabs = tabs,
-                            isDark = isDark,
-                            onTabClick = { tab ->
-                                val url = resolveHref(tab.href)
-                                if (url.isNotBlank()) webView?.loadUrl(url)
-                            }
-                        )
-                    }
+                    containerColor = if (isDark) Color(0xFF08152F) else Color(0xFFF8FAFC)
                 ) { padding ->
                     Box(
                         modifier = Modifier
@@ -168,14 +143,6 @@ class MainActivity : ComponentActivity() {
         if (!url.isNullOrBlank()) {
             webView?.loadUrl(url)
         }
-    }
-
-    private fun resolveHref(href: String): String {
-        val h = href.trim()
-        if (h.isEmpty() || h == "#") return ""
-        if (h.startsWith("http://") || h.startsWith("https://")) return h
-        val base = AppSettings.getServerUrl(this)
-        return if (h.startsWith("/")) "$base$h" else "$base/$h"
     }
 
     private fun requestInitialPermissions() {
@@ -290,35 +257,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    "header" -> {
-                        val visible = body.optBoolean("visible", true)
-                        val title = body.optString("title", "Semoga Makmur")
-                        val showBack = body.optBoolean("showBack", false)
-                        headerState.value = headerState.value.copy(
-                            visible = visible,
-                            title = title,
-                            showBack = showBack
-                        )
-                    }
-
-                    "bottomBar" -> {
-                        val visible = body.optBoolean("visible", false)
-                        val arr = body.optJSONArray("items")
-                        val list = mutableListOf<NativeTabItem>()
-                        if (visible && arr != null) {
-                            for (i in 0 until arr.length()) {
-                                val obj = arr.optJSONObject(i) ?: continue
-                                list.add(
-                                    NativeTabItem(
-                                        label = obj.optString("label", ""),
-                                        href = obj.optString("href", ""),
-                                        active = obj.optBoolean("active", false)
-                                    )
-                                )
-                            }
-                        }
-                        bottomTabsState.value = list
-                    }
+                    "settings" -> showSettingsDialog.value = true
 
                     "theme" -> {
                         isDarkState.value = body.optBoolean("isDark", false)
