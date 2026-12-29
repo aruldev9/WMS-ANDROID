@@ -217,18 +217,18 @@ private fun WebMatchedNavIcon(
                     moveTo(12f * s, 3f * s)
                     lineTo(3f * s, 10.2f * s)
                     lineTo(3f * s, 19.5f * s)
-                    quadraticTo(3f * s, 21f * s, 4.5f * s, 21f * s)
+                    quadraticBezierTo(3f * s, 21f * s, 4.5f * s, 21f * s)
                     lineTo(19.5f * s, 21f * s)
-                    quadraticTo(21f * s, 21f * s, 21f * s, 19.5f * s)
+                    quadraticBezierTo(21f * s, 21f * s, 21f * s, 19.5f * s)
                     lineTo(21f * s, 10.2f * s)
                     close()
                 }
                 val door = Path().apply {
                     moveTo(9.5f * s, 21f * s)
                     lineTo(9.5f * s, 14.5f * s)
-                    quadraticTo(9.5f * s, 13f * s, 11f * s, 13f * s)
+                    quadraticBezierTo(9.5f * s, 13f * s, 11f * s, 13f * s)
                     lineTo(13f * s, 13f * s)
-                    quadraticTo(14.5f * s, 13f * s, 14.5f * s, 14.5f * s)
+                    quadraticBezierTo(14.5f * s, 13f * s, 14.5f * s, 14.5f * s)
                     lineTo(14.5f * s, 21f * s)
                     close()
                 }
@@ -264,16 +264,16 @@ private fun WebMatchedNavIcon(
                 )
                 val corners = Path().apply {
                     moveTo(3.5f * s, 8.5f * s); lineTo(3.5f * s, 6f * s)
-                    quadraticTo(3.5f * s, 3.5f * s, 6f * s, 3.5f * s); lineTo(8.5f * s, 3.5f * s)
+                    quadraticBezierTo(3.5f * s, 3.5f * s, 6f * s, 3.5f * s); lineTo(8.5f * s, 3.5f * s)
 
                     moveTo(15.5f * s, 3.5f * s); lineTo(18f * s, 3.5f * s)
-                    quadraticTo(20.5f * s, 3.5f * s, 20.5f * s, 6f * s); lineTo(20.5f * s, 8.5f * s)
+                    quadraticBezierTo(20.5f * s, 3.5f * s, 20.5f * s, 6f * s); lineTo(20.5f * s, 8.5f * s)
 
                     moveTo(20.5f * s, 15.5f * s); lineTo(20.5f * s, 18f * s)
-                    quadraticTo(20.5f * s, 20.5f * s, 18f * s, 20.5f * s); lineTo(15.5f * s, 20.5f * s)
+                    quadraticBezierTo(20.5f * s, 20.5f * s, 18f * s, 20.5f * s); lineTo(15.5f * s, 20.5f * s)
 
                     moveTo(8.5f * s, 20.5f * s); lineTo(6f * s, 20.5f * s)
-                    quadraticTo(3.5f * s, 20.5f * s, 3.5f * s, 18f * s); lineTo(3.5f * s, 15.5f * s)
+                    quadraticBezierTo(3.5f * s, 20.5f * s, 3.5f * s, 18f * s); lineTo(3.5f * s, 15.5f * s)
                 }
                 drawPath(corners, primary, style = Stroke(width = 2.3f * s, cap = StrokeCap.Round))
                 drawRoundRect(
@@ -287,15 +287,15 @@ private fun WebMatchedNavIcon(
             "camera" -> {
                 val body = Path().apply {
                     moveTo(4f * s, 8.5f * s)
-                    quadraticTo(4f * s, 6f * s, 6.5f * s, 6f * s)
+                    quadraticBezierTo(4f * s, 6f * s, 6.5f * s, 6f * s)
                     lineTo(8.2f * s, 6f * s); lineTo(9.6f * s, 4f * s)
                     lineTo(14.4f * s, 4f * s); lineTo(15.8f * s, 6f * s)
                     lineTo(17.5f * s, 6f * s)
-                    quadraticTo(20f * s, 6f * s, 20f * s, 8.5f * s)
+                    quadraticBezierTo(20f * s, 6f * s, 20f * s, 8.5f * s)
                     lineTo(20f * s, 17.5f * s)
-                    quadraticTo(20f * s, 20f * s, 17.5f * s, 20f * s)
+                    quadraticBezierTo(20f * s, 20f * s, 17.5f * s, 20f * s)
                     lineTo(6.5f * s, 20f * s)
-                    quadraticTo(4f * s, 20f * s, 4f * s, 17.5f * s)
+                    quadraticBezierTo(4f * s, 20f * s, 4f * s, 17.5f * s)
                     close()
                 }
                 drawPath(body, primary)
