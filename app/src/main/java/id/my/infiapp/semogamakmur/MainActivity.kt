@@ -26,11 +26,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
@@ -59,6 +61,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         NativeNotificationHelper.ensureChannel(this)
 
         val evalJs: (String) -> Unit = { script ->
@@ -88,10 +91,21 @@ class MainActivity : ComponentActivity() {
             val isDark by isDarkState
             val settingsOpen by showSettingsDialog
 
+            LaunchedEffect(isDark) {
+                @Suppress("DEPRECATION")
+                window.statusBarColor = (if (isDark) 0xFF0F1D3A else 0xFFFFFFFF).toInt()
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = (if (isDark) 0xFF08152F else 0xFFF8FAFC).toInt()
+                val ctrl = WindowCompat.getInsetsController(window, window.decorView)
+                ctrl.isAppearanceLightStatusBars = !isDark
+                ctrl.isAppearanceLightNavigationBars = !isDark
+            }
+
             MaterialTheme(
                 colorScheme = if (isDark) darkColorScheme() else lightColorScheme()
             ) {
                 Scaffold(
+                    containerColor = if (isDark) Color(0xFF08152F) else Color(0xFFF8FAFC),
                     topBar = {
                         NativeHeaderBar(
                             state = header.copy(isDark = isDark),
