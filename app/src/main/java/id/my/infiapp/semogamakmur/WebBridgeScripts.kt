@@ -3,13 +3,38 @@ package id.my.infiapp.semogamakmur
 object WebBridgeScripts {
     val bootstrapScript: String = """
         (function() {
-            // 0. Pastikan semua modal POS (Bluetooth, Hold, Payment, dll) berada di atas blur #mposOverlay
+            // 0. Pastikan semua modal POS (Bluetooth, Hold, Payment, dll) berada di atas blur #mposOverlay & .mob-popup-layer (90000)
+            //    serta fix -webkit-mask-image Android WebView yang bisa membuat ilustrasi login transparan
             if (!document.getElementById('semoga-android-modal-fix')) {
                 var st = document.createElement('style');
                 st.id = 'semoga-android-modal-fix';
-                st.textContent = '.mpos-dialog-modal, .mpos-checkout-modal, #mposPrinterModal, #mposHoldModal, #mposOfflineOrdersModal, #mposPaymentModal { z-index: 10050 !important; }';
+                st.textContent = [
+                    'html body #mposOverlay, html body .mpos-overlay { z-index: 94000 !important; }',
+                    'html body #mposPrinterModal, html body #mposCustomerModal, html body #mposHoldModal, html body #mposOfflineOrdersModal, html body #mposPaymentModal, html body .mpos-dialog-modal, html body .mpos-checkout-modal { z-index: 95000 !important; }',
+                    'html body #mposPrinterModal.active, html body #mposCustomerModal.active, html body #mposHoldModal.active, html body #mposOfflineOrdersModal.active, html body #mposPaymentModal.active, html body .mpos-dialog-modal.active, html body .mpos-checkout-modal.active { display: flex !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }',
+                    'html body .mobile-app-screen:not(.is-kb) .bm-hero-img { opacity: 1 !important; visibility: visible !important; -webkit-mask-image: none !important; mask-image: none !important; }'
+                ].join('\n');
                 (document.head || document.documentElement).appendChild(st);
             }
+
+            // Fix gambar protocol-relative (//app.infiapp.my.id/...) di WebView Android
+            function fixProtocolRelativeImages() {
+                try {
+                    var imgs = document.querySelectorAll('img');
+                    for (var i = 0; i < imgs.length; i++) {
+                        var img = imgs[i];
+                        var raw = img.getAttribute('src') || '';
+                        if (raw.indexOf('//') === 0) {
+                            img.setAttribute('src', 'https:' + raw);
+                        } else if (img.complete && img.naturalWidth === 0 && raw && raw.indexOf('data:') !== 0 && !img.getAttribute('data-android-retried')) {
+                            img.setAttribute('data-android-retried', '1');
+                            var sep = raw.indexOf('?') === -1 ? '?' : '&';
+                            img.setAttribute('src', raw + sep + '_awv=' + Date.now());
+                        }
+                    }
+                } catch (e) {}
+            }
+            fixProtocolRelativeImages();
 
             // 1. Kompatibilitas window.webkit.messageHandlers -> Android SemogaNativeBridge
             window.webkit = window.webkit || {};
@@ -293,6 +318,7 @@ object WebBridgeScripts {
             function syncAndroidTheme() {
                 try {
                     installNativeScannerApi();
+                    fixProtocolRelativeImages();
                     var isDark = document.documentElement.classList.contains('dark-mode') ||
                         (document.body && document.body.classList.contains('dark-mode'));
                     var metaTheme = document.querySelector('meta[name="theme-color"]');
