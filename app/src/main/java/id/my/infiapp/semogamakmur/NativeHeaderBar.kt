@@ -124,9 +124,10 @@ fun NativeBottomBar(
                     val tint = if (tab.active) activeCol else inactiveCol
                     val icon = when {
                         tab.label.contains("home", true) || tab.href.contains("dashboard") -> Icons.Rounded.Home
-                        tab.label.contains("absen", true) || tab.href.contains("attendance") -> Icons.Rounded.Fingerprint
+                        tab.label.contains("absen", true) || tab.href.contains("attendance") -> Icons.Rounded.Schedule
                         tab.label.contains("penawaran", true) || tab.href.contains("quotation") -> Icons.Rounded.Description
                         tab.label.contains("pos", true) || tab.href.endsWith("/pos") -> Icons.Rounded.PointOfSale
+                        tab.label.contains("dropship", true) || tab.href.contains("dropship") -> Icons.Rounded.PhotoCamera
                         tab.label.contains("scan", true) || tab.href.contains("scanout") || tab.href.contains("picking") -> Icons.Rounded.QrCodeScanner
                         tab.label.contains("barang", true) || tab.href.contains("item") -> Icons.Rounded.Inventory2
                         tab.label.contains("profil", true) || tab.href.contains("profile") -> Icons.Rounded.Person

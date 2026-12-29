@@ -3,7 +3,26 @@ package id.my.infiapp.semogamakmur
 object WebBridgeScripts {
     val bootstrapScript: String = """
         (function() {
-            if (window.__semogaAndroidBridgeInit) return;
+            // 0. Inject CSS agar header & bottom navbar web disembunyikan saat memakai Native Shell
+            if (!document.getElementById('semoga-android-native-css')) {
+                var st = document.createElement('style');
+                st.id = 'semoga-android-native-css';
+                st.textContent = [
+                    'html.semoga-native-bottom-bar nav.mobile-bottom-nav,',
+                    'html.semoga-native-bottom-bar .mobile-bottom-nav { display: none !important; }',
+                    'html.semoga-native-header header.mpos-header:not(.semoga-keep-web-header) { display: none !important; }',
+                    'html.semoga-native-header body { padding-top: 0 !important; }',
+                    'html.semoga-native-bottom-bar body { padding-bottom: 12px !important; }'
+                ].join('\n');
+                (document.head || document.documentElement).appendChild(st);
+            }
+
+            if (window.__semogaAndroidBridgeInit) {
+                if (typeof window.__semogaSyncAndroidChrome === 'function') {
+                    window.__semogaSyncAndroidChrome();
+                }
+                return;
+            }
             window.__semogaAndroidBridgeInit = true;
 
             // 1. Kompatibilitas window.webkit.messageHandlers -> Android SemogaNativeBridge
@@ -86,15 +105,34 @@ object WebBridgeScripts {
                         (document.body && document.body.classList.contains('dark-mode'));
                     window.webkit.messageHandlers.theme.postMessage({ isDark: isDark });
 
-                    var h1 = document.querySelector('header.mpos-header h1, .header-title h1, .mpos-header-title');
-                    var title = h1 ? h1.textContent.trim() : (document.title || 'Semoga Makmur');
-                    var hasBack = !!document.querySelector('header.mpos-header .btn-back, .mobile-standard-back');
-                    var hasCustomMposHeader = !!document.querySelector('.mobile-pos-wrapper > header.mpos-header');
-                    window.webkit.messageHandlers.header.postMessage({
-                        visible: !hasCustomMposHeader,
-                        title: title,
-                        showBack: hasBack
-                    });
+                    var customMposHeader = document.querySelector('.mobile-pos-wrapper > header.mpos-header');
+                    if (customMposHeader) {
+                        customMposHeader.classList.add('semoga-keep-web-header');
+                        document.documentElement.classList.remove('semoga-native-header');
+                        window.webkit.messageHandlers.header.postMessage({ visible: false, title: '', showBack: false });
+                    } else {
+                        var webHeader = document.querySelector('header.mpos-header');
+                        var isLogin = !!document.querySelector('#login-form, .login-container, body.login-page');
+                        if (webHeader && !isLogin) {
+                            document.documentElement.classList.add('semoga-native-header');
+                            var h1 = webHeader.querySelector('h1, .header-title h1, .mpos-header-title');
+                            var title = h1 ? h1.textContent.trim() : (document.title || 'Semoga Makmur');
+                            var backEl = webHeader.querySelector('.btn-back, .mobile-standard-back, a[aria-label*="Kembali"]');
+                            var showBack = false;
+                            if (backEl) {
+                                var bcs = window.getComputedStyle(backEl);
+                                showBack = (bcs.display !== 'none' && bcs.visibility !== 'hidden');
+                            }
+                            window.webkit.messageHandlers.header.postMessage({
+                                visible: true,
+                                title: title,
+                                showBack: showBack
+                            });
+                        } else {
+                            document.documentElement.classList.remove('semoga-native-header');
+                            window.webkit.messageHandlers.header.postMessage({ visible: false, title: '', showBack: false });
+                        }
+                    }
 
                     var navLinks = document.querySelectorAll('nav.mobile-bottom-nav a.mobile-nav-item');
                     if (navLinks && navLinks.length > 0) {
@@ -108,13 +146,16 @@ object WebBridgeScripts {
                                 active: a.classList.contains('active')
                             });
                         }
-                        window.webkit.messageHandlers.bottomBar.postMessage({ visible: true, items: items });
                         document.documentElement.classList.add('semoga-native-bottom-bar');
+                        window.webkit.messageHandlers.bottomBar.postMessage({ visible: true, items: items });
                     } else {
+                        document.documentElement.classList.remove('semoga-native-bottom-bar');
                         window.webkit.messageHandlers.bottomBar.postMessage({ visible: false, items: [] });
                     }
                 } catch (e) {}
             }
+
+            window.__semogaSyncAndroidChrome = syncNativeChrome;
 
             if (document.readyState === 'loading') {
                 document.addEventListener('DOMContentLoaded', syncNativeChrome);
@@ -122,6 +163,8 @@ object WebBridgeScripts {
                 syncNativeChrome();
             }
             window.addEventListener('load', syncNativeChrome);
+            setTimeout(syncNativeChrome, 150);
+            setTimeout(syncNativeChrome, 450);
         })();
     """.trimIndent()
 }

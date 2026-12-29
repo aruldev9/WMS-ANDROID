@@ -216,6 +216,11 @@ class MainActivity : ComponentActivity() {
                 return false
             }
 
+            override fun onPageCommitVisible(view: WebView?, url: String?) {
+                super.onPageCommitVisible(view, url)
+                view?.evaluateJavascript(WebBridgeScripts.bootstrapScript, null)
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 view?.evaluateJavascript(WebBridgeScripts.bootstrapScript, null)
