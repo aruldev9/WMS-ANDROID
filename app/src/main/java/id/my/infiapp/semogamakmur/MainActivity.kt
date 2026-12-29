@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var bluetoothPrinter: NativeBluetoothPrinter
 
     private val isDarkState = mutableStateOf(false)
+    private val statusBarHexState = mutableStateOf<String?>(null)
     private val showSettingsDialog = mutableStateOf(false)
 
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
@@ -85,15 +86,22 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val isDark by isDarkState
+            val statusBarHex by statusBarHexState
             val settingsOpen by showSettingsDialog
 
-            LaunchedEffect(isDark) {
+            LaunchedEffect(isDark, statusBarHex) {
+                val parsedStatus = statusBarHex?.let {
+                    try { android.graphics.Color.parseColor(it) } catch (_: Exception) { null }
+                }
+                val finalStatusColor = parsedStatus ?: (if (isDark) 0xFF0F1D3A else 0xFFFFFFFF).toInt()
+                val isLightStatusBg = androidx.core.graphics.ColorUtils.calculateLuminance(finalStatusColor) > 0.5
+
                 @Suppress("DEPRECATION")
-                window.statusBarColor = (if (isDark) 0xFF0F1D3A else 0xFFFFFFFF).toInt()
+                window.statusBarColor = finalStatusColor
                 @Suppress("DEPRECATION")
                 window.navigationBarColor = (if (isDark) 0xFF08152F else 0xFFF8FAFC).toInt()
                 val ctrl = WindowCompat.getInsetsController(window, window.decorView)
-                ctrl.isAppearanceLightStatusBars = !isDark
+                ctrl.isAppearanceLightStatusBars = isLightStatusBg
                 ctrl.isAppearanceLightNavigationBars = !isDark
             }
 
@@ -261,6 +269,8 @@ class MainActivity : ComponentActivity() {
 
                     "theme" -> {
                         isDarkState.value = body.optBoolean("isDark", false)
+                        val hex = body.optString("statusBarColor", "").trim()
+                        statusBarHexState.value = if (hex.startsWith("#")) hex else null
                     }
                 }
             }

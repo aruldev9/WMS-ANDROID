@@ -83,12 +83,20 @@ object WebBridgeScripts {
                 };
             }
 
-            // 4. Sinkronisasi Tema (Light / Dark) ke Status Bar & Navigation Bar Android
+            // 4. Sinkronisasi Tema (Light / Dark) & warna Status Bar ke Android
             function syncAndroidTheme() {
                 try {
                     var isDark = document.documentElement.classList.contains('dark-mode') ||
                         (document.body && document.body.classList.contains('dark-mode'));
-                    window.webkit.messageHandlers.theme.postMessage({ isDark: isDark });
+                    var metaTheme = document.querySelector('meta[name="theme-color"]');
+                    var statusBarColor = metaTheme ? (metaTheme.getAttribute('content') || '').trim() : '';
+                    if (!statusBarColor && document.querySelector('#login-form, .login-container, body.login-page')) {
+                        statusBarColor = '#1261DB';
+                    }
+                    window.webkit.messageHandlers.theme.postMessage({
+                        isDark: isDark,
+                        statusBarColor: statusBarColor
+                    });
                 } catch (e) {}
             }
 
