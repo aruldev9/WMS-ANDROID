@@ -110,8 +110,12 @@ object WebBridgeScripts {
                         deliverBarcodeToDom(val);
                     }
                     setTimeout(function() {
+                        closeWebScannerModals();
                         try { gp.reject(new DOMException('Scanned via native', 'AbortError')); } catch (e) { gp.reject(new Error('Scanned via native')); }
-                    }, 120);
+                    }, 150);
+                } else if (val) {
+                    deliverBarcodeToDom(val);
+                    setTimeout(closeWebScannerModals, 150);
                 }
             };
 
@@ -124,48 +128,131 @@ object WebBridgeScripts {
                 if (window.__semogaGumScanPending) {
                     var gp = window.__semogaGumScanPending;
                     window.__semogaGumScanPending = null;
+                    closeWebScannerModals();
                     try { gp.reject(new DOMException('Cancelled', 'AbortError')); } catch (e) { gp.reject(new Error('Cancelled')); }
                 }
             };
 
-            function deliverBarcodeToDom(code) {
+            var MANUAL_PLACEHOLDERS = [
+                'ketik nomor resi', 'ketik barcode', 'ketik barcode / resi',
+                'ketik kode barang', 'masukkan barcode', 'scan / ketik',
+                'ketik sku', 'ketik no. resi', 'ketik no resi'
+            ];
+
+            function setNativeInputValue(el, value) {
                 try {
-                    var selectors = [
-                        '.modal.in input[type="text"]',
-                        '.modal.show input[type="text"]',
-                        '.mpos-dialog-modal.active input[type="text"]',
-                        'input[id*="scan" i]',
-                        'input[id*="barcode" i]',
-                        'input[id*="resi" i]',
-                        'input[name*="barcode" i]',
-                        'input[placeholder*="scan" i]',
-                        'input[placeholder*="barcode" i]',
-                        'input[placeholder*="resi" i]',
-                        '#mposSearchInput',
-                        '#item_search'
-                    ];
-                    var target = null;
-                    for (var i = 0; i < selectors.length; i++) {
-                        var els = document.querySelectorAll(selectors[i]);
-                        for (var j = 0; j < els.length; j++) {
-                            var el = els[j];
-                            if (el.offsetParent !== null && !el.disabled && !el.readOnly) {
-                                target = el;
-                                break;
-                            }
-                        }
-                        if (target) break;
+                    var proto = window.HTMLInputElement && window.HTMLInputElement.prototype;
+                    var desc = proto && Object.getOwnPropertyDescriptor(proto, 'value');
+                    if (desc && desc.set) { desc.set.call(el, value); } else { el.value = value; }
+                } catch (e) { el.value = value; }
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+
+            function pressEnterKey(el) {
+                ['keydown', 'keypress', 'keyup'].forEach(function(type) {
+                    var ev = new KeyboardEvent(type, { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
+                    try { Object.defineProperty(ev, 'keyCode', { value: 13 }); } catch (e) {}
+                    try { Object.defineProperty(ev, 'which', { value: 13 }); } catch (e) {}
+                    el.dispatchEvent(ev);
+                });
+            }
+
+            function findManualTextbox() {
+                var inputs = document.querySelectorAll('input');
+                for (var i = 0; i < inputs.length; i++) {
+                    var ph = (inputs[i].getAttribute('placeholder') || '').toLowerCase();
+                    for (var j = 0; j < MANUAL_PLACEHOLDERS.length; j++) {
+                        if (ph.indexOf(MANUAL_PLACEHOLDERS[j]) !== -1) return inputs[i];
                     }
-                    if (target) {
-                        target.focus();
-                        target.value = code;
-                        target.dispatchEvent(new Event('input', { bubbles: true }));
-                        target.dispatchEvent(new Event('change', { bubbles: true }));
-                        target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
-                        target.dispatchEvent(new KeyboardEvent('keypress', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
-                        target.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+                }
+                return null;
+            }
+
+            function findModalScope(el) {
+                if (!el || !el.closest) return null;
+                return el.closest('.modal, [role="dialog"], .mpos-dialog-modal, [id*="scanner" i], [class*="scanner" i], [id*="scan-modal" i], [class*="scan-modal" i]');
+            }
+
+            function findOkButton(nearEl) {
+                var scope = findModalScope(nearEl);
+                var roots = scope ? [scope, document] : [document];
+                for (var r = 0; r < roots.length; r++) {
+                    var buttons = roots[r].querySelectorAll('button, input[type="button"], input[type="submit"]');
+                    for (var i = 0; i < buttons.length; i++) {
+                        var label = (buttons[i].textContent || buttons[i].value || '').trim();
+                        if (label === 'OK' || label === 'Ok' || label === 'Cari' || label === 'Proses') {
+                            return buttons[i];
+                        }
+                    }
+                }
+                return null;
+            }
+
+            function closeWebScannerModals() {
+                try {
+                    var modals = document.querySelectorAll('.modal.in, .modal.show, [id*="scanner" i], [class*="scanner-modal" i], #mposScannerModal.active');
+                    for (var i = 0; i < modals.length; i++) {
+                        var m = modals[i];
+                        var txt = (m.textContent || '').toLowerCase();
+                        if (txt.indexOf('video packing') !== -1) continue;
+                        var closeBtn = m.querySelector('[data-dismiss="modal"], [data-bs-dismiss="modal"], .close, .btn-close, button[aria-label*="tutup" i], button[aria-label*="close" i]');
+                        if (closeBtn) {
+                            try { closeBtn.click(); } catch (e) {}
+                        }
                     }
                 } catch (e) {}
+            }
+
+            function deliverBarcodeToDom(code) {
+                try {
+                    // 1. Jalur utama (persis iOS): textbox input manual di modal scanner + klik tombol OK
+                    var manual = findManualTextbox();
+                    if (manual) {
+                        try { manual.focus(); } catch (e) {}
+                        setNativeInputValue(manual, code);
+                        var ok = findOkButton(manual);
+                        if (ok) {
+                            try { ok.click(); } catch (e) { pressEnterKey(manual); }
+                        } else {
+                            pressEnterKey(manual);
+                        }
+                        return true;
+                    }
+
+                    // 2. Fallback: textbox readonly "Arahkan pemindai..." (picking), input barcode/kode/cari barang
+                    var inputs = document.querySelectorAll('input');
+                    for (var i = 0; i < inputs.length; i++) {
+                        var el = inputs[i];
+                        if (el.disabled || el.type === 'hidden') continue;
+                        var ph = el.getAttribute('placeholder') || '';
+                        var phLower = ph.toLowerCase();
+                        if (ph.indexOf('Arahkan pemindai') !== -1 ||
+                            phLower.indexOf('barcode') !== -1 ||
+                            phLower.indexOf('kode barang') !== -1 ||
+                            phLower.indexOf('cari barang') !== -1 ||
+                            phLower.indexOf('scan') !== -1 ||
+                            phLower.indexOf('resi') !== -1) {
+                            var wasRo = el.readOnly;
+                            el.readOnly = false;
+                            try { el.focus(); } catch (e) {}
+                            setNativeInputValue(el, code);
+                            pressEnterKey(el);
+                            el.readOnly = wasRo;
+                            return true;
+                        }
+                    }
+
+                    // 3. Fallback terakhir: input pencarian POS / Daftar Barang
+                    var fallback = document.querySelector('#mposSearchInput, #item_search');
+                    if (fallback) {
+                        try { fallback.focus(); } catch (e) {}
+                        setNativeInputValue(fallback, code);
+                        pressEnterKey(fallback);
+                        return true;
+                    }
+                } catch (e) {}
+                return false;
             }
 
             // 3. Native Photo Camera Bridge (window.InfiNativeDropshipCamera)
@@ -234,14 +321,19 @@ object WebBridgeScripts {
                         var wantsVideo = !!(constraints && constraints.video);
                         if (!wantsVideo) return origGum(constraints);
 
-                        // Kecualikan Video Packing / CCTV agar rekaman video tetap jalan normal
+                        // Kecualikan Video Packing / CCTV, WhatsApp Scan QR, dan modul kamera foto (Dropship/Kunjungan/Absen)
                         var path = (window.location.pathname || '').toLowerCase();
-                        var isVideoPacking = !!document.querySelector('#videoPackingModal.in, #videoPackingModal.show, .video-packing-active');
+                        if (path.indexOf('whatsapp') !== -1 && path.indexOf('scan') !== -1) return origGum(constraints);
+                        if (/dropship|sales_visits|attendance|absen|presensi|courier_trips/.test(path)) return origGum(constraints);
+                        var bodyTxt = (document.body && document.body.textContent) || '';
+                        var isVideoPacking = !!document.querySelector('#videoPackingModal.in, #videoPackingModal.show, .video-packing-active') ||
+                            (bodyTxt.indexOf('Scanner otomatis merekam') !== -1 && !!document.querySelector('#videoPackingOverlay, .video-packing-overlay'));
                         if (isVideoPacking) return origGum(constraints);
 
                         var isScannerContext =
-                            /scanout|picking|scan|pos|items|stock|quotation/.test(path) ||
-                            (Date.now() - (window.__semogaLastScanTapAt || 0) < 4000) ||
+                            /scanout|picking|scan|pos|items|products|daftar[-_]barang|customer[-_]item[-_]check|wave[-_]?picking|tugas[-_]?packing|packing[-_]?task|susun|pindah[-_]?rak|rak|opname|stock|quotation/.test(path) ||
+                            (Date.now() - (window.__semogaLastScanTapAt || 0) < 10000) ||
+                            !!findManualTextbox() ||
                             !!document.querySelector('#reader, #qr-reader, #mposScannerModal.active, [id*="scanner" i].in, [id*="scanner" i].show');
 
                         if (isScannerContext) {
