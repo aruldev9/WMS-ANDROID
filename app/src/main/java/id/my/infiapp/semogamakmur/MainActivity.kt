@@ -250,13 +250,18 @@ class MainActivity : ComponentActivity() {
                 return false
             }
 
+            private val appInfoScript: String =
+                "window.__NATIVE_APP_INFO={platform:'android',label:'Aplikasi Android (APK)',version:'${BuildConfig.VERSION_NAME}',build:'${BuildConfig.VERSION_CODE}'};try{window.dispatchEvent(new Event('nativeAppInfoReady'));}catch(e){}"
+
             override fun onPageCommitVisible(view: WebView?, url: String?) {
                 super.onPageCommitVisible(view, url)
+                view?.evaluateJavascript(appInfoScript, null)
                 view?.evaluateJavascript(WebBridgeScripts.bootstrapScript, null)
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                view?.evaluateJavascript(appInfoScript, null)
                 view?.evaluateJavascript(WebBridgeScripts.bootstrapScript, null)
             }
         }
@@ -444,6 +449,19 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    }
+
+                    HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Versi Aplikasi (APK)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             },
